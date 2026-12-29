@@ -88,14 +88,14 @@ def transcribe_and_translate(audio_path, max_retries=3):
 
             prompt = """
             คำสั่งสำคัญที่สุด: ผลลัพธ์ของคุณต้องเป็น "ภาษาไทยล้วน 100%" เท่านั้น
-            1. ฟังเสียงพูดภาษาอังกฤษทั้งหมด แล้วแปลบทพูดทุกประโยคออกมาเป็นภาษาไทยโดยตรง
-            2. ห้ามพิมพ์ภาษาอังกฤษต้นฉบับออกมาเด็ดขาด
-            3. ห้ามทำรูปแบบประโยคภาษาอังกฤษสลับกับภาษาไทย (Bilingual)
-            4. แปลถ่ายทอดเนื้อหาคำพูดและบทวิเคราะห์ให้ครบถ้วนทุกประโยคตั้งแต่ต้นจนจบ
-            5. ไม่ต้องใส่ตัวเลขเวลา (Timestamp)
-            6. ให้ส่งออกเฉพาะข้อความภาษาไทยที่อ่านได้อย่างต่อเนื่อง สละสลวย เท่านั้น
-            7. กฎเหล็กป้องกันอาการวนลูป: หากไฟล์เสียงช่วงใดมีเฉพาะเสียงดนตรี ดนตรีคั่นรายการ หรือเป็นความเงียบโดยไม่มีเสียงคนพูด ให้ข้ามไป ห้ามแต่งเรื่อง ห้ามเดาข้อความ และห้ามทวนประโยคเดิมซ้ำโดยเด็ดขาด
-            8. หากทั้งไฟล์ไม่มีเสียงพูดเลย ให้ตอบกลับมาเพียงสั้นๆ ว่า "ไม่มีเสียงบรรยายข่าว"
+1. ฟังเสียงพูดภาษาอังกฤษทั้งหมด แล้วแปลบทพูดทุกประโยคออกมาเป็นภาษาไทยโดยตรง
+2. ห้ามพิมพ์ภาษาอังกฤษต้นฉบับออกมาเด็ดขาด
+3. ห้ามทำรูปแบบประโยคภาษาอังกฤษสลับกับภาษาไทย (Bilingual)
+4. แปลถ่ายทอดเนื้อหาคำพูดและบทวิเคราะห์ให้ครบถ้วนทุกประโยคตั้งแต่ต้นจนจบ
+5. ไม่ต้องใส่ตัวเลขเวลา (Timestamp)
+6. ให้ส่งออกเฉพาะข้อความภาษาไทยที่อ่านได้อย่างต่อเนื่อง สละสลวย เท่านั้น
+7. กฎเหล็กป้องกันอาการวนลูป: หากไฟล์เสียงช่วงใดมีเฉพาะเสียงดนตรี ดนตรีคั่นรายการ หรือเป็นความเงียบโดยไม่มีเสียงคนพูด ให้ข้ามไป ห้ามแต่งเรื่อง ห้ามเดาข้อความ และห้ามทวนประโยคเดิมซ้ำโดยเด็ดขาด
+8. หากทั้งไฟล์ไม่มีเสียงพูดเลย ให้ตอบกลับมาเพียงสั้นๆ ว่า "ไม่มีเสียงบรรยายข่าว"
             """
 
             response = client.models.generate_content(
@@ -238,23 +238,31 @@ def merge_and_keep_tts(tts_files, final_output_filename, folder_name):
 if __name__ == "__main__":
     th_time = datetime.now(ZoneInfo("Asia/Bangkok"))
     
-    # รูปแบบวันที่และเวลาตามโครงสร้างภาพ
-    date_folder = th_time.strftime('%Y-%m-%d')  # เช่น 2026-09-16
-    time_folder = th_time.strftime('%H-%M')     # เช่น 09-12
-    date_str = th_time.strftime('%Y%m%d_%H%M%S')
+    # รูปแบบวันที่ (ตัด time_folder ออกเพื่อไม่ให้สร้าง sub folder ลึกเกินไป)
+    date_folder = th_time.strftime('%Y-%m-%d')   # เช่น 2026-12-28
+    date_str = th_time.strftime('%Y%m%d_%H%M%S') # กำกับชื่อไฟล์กันทับซ้อนเมื่อรันหลายรอบ/วัน
 
-    # 1. จัดการชื่อโฟลเดอร์ย่อย และลบอักขระพิเศษด้วย Regex (ป้องกันปัญหาเครื่องหมาย /, \ แตกโฟลเดอร์)
-    raw_workflow_name = os.getenv("GITHUB_WORKFLOW", "CC-Morning")
-    clean_workflow_name = re.sub(r'[\\/*?:"<>|]', '', raw_workflow_name).strip().replace(" ", "_")
+    # 1. จัดการชื่อโฟลเดอร์ย่อย (ป้องกันกรณี GITHUB_WORKFLOW มี full path หรืออักขระพิเศษหลุดเข้ามา)
+    raw_workflow_name = os.getenv("GITHUB_WORKFLOW") or "CC-Radio"
+    workflow_basename = re.split(r'[\\/]', raw_workflow_name.strip().rstrip(r'\/'))[-1]
+    clean_workflow_name = re.sub(r'[\\/*?:"<>|]', '', workflow_basename).strip().replace(" ", "_")
     if not clean_workflow_name:
-        clean_workflow_name = "CC-Morning"
+        clean_workflow_name = "CC-Radio"
 
-    # 2. กำหนด Path ปลายทางตัวจริง (Google Drive หรือ Local)
-    gdrive_root = os.getenv("GDRIVE_PATH", r"G:\My Drive")
+    # 2. กำหนด Path ปลายทางตัวจริง (เหลือเพียง CNBC / CC-Radio / วันที่)
+    # หมายเหตุ: หากต้องการให้เป็นโฟลเดอร์ชั้นเดียวชื่อ CNBC-CC-Radio-2026-12-28
+    # ให้เปลี่ยนส่วนต่อท้ายเป็น os.path.join(..., f"CNBC-{clean_workflow_name}-{date_folder}")
+    gdrive_root = os.getenv("GDRIVE_PATH", r"G:\My Drive").strip().rstrip(r"\/")
     if os.path.exists(gdrive_root):
-        target_dir = os.path.join(gdrive_root, "CNBC", clean_workflow_name, date_folder, time_folder)
+        base_parts = [p for p in re.split(r'[\\/]', gdrive_root) if p]
+        if len(base_parts) >= 2 and base_parts[-2].lower() == "cnbc" and base_parts[-1].lower() == clean_workflow_name.lower():
+            target_dir = os.path.join(gdrive_root, date_folder)
+        elif len(base_parts) >= 1 and base_parts[-1].lower() == "cnbc":
+            target_dir = os.path.join(gdrive_root, clean_workflow_name, date_folder)
+        else:
+            target_dir = os.path.join(gdrive_root, "CNBC", clean_workflow_name, date_folder)
     else:
-        target_dir = os.path.join("CNBC", clean_workflow_name, date_folder, time_folder)
+        target_dir = os.path.join("CNBC", clean_workflow_name, date_folder)
 
     # 3. 🛡️ สร้าง Local Work Directory ในเครื่องก่อนเสมอ
     local_work_dir = os.path.join(tempfile.gettempdir(), f"CNBC_WORK_{date_str}")
@@ -286,19 +294,18 @@ if __name__ == "__main__":
             final_audio = os.path.join(local_work_dir, f"final_thai_news_{date_str}.mp3")
             merge_and_keep_tts(generated_tts_files, final_audio, local_work_dir)
 
-        # 4. 🚚 ย้ายไฟล์ทั้งหมดที่เสร็จสมบูรณ์ 100% เข้า Google Drive ปลายทาง
+        # 4. 🚚 ย้ายเฉพาะไฟล์ที่เสร็จสมบูรณ์ 100% เข้า Google Drive ปลายทาง (ไม่ย้ายโฟลเดอร์ชั่วคราว)
         print(f"\n🚚 กำลังย้ายไฟล์ทั้งหมดไปยังเป้าหมาย: {target_dir} ...")
         os.makedirs(target_dir, exist_ok=True)
         
         for item in os.listdir(local_work_dir):
             src_item = os.path.join(local_work_dir, item)
+            if not os.path.isfile(src_item):
+                continue
             dst_item = os.path.join(target_dir, item)
             try:
                 if os.path.exists(dst_item):
-                    if os.path.isdir(dst_item):
-                        shutil.rmtree(dst_item)
-                    else:
-                        os.remove(dst_item)
+                    os.remove(dst_item)
                 shutil.move(src_item, dst_item)
             except Exception as e:
                 # กรณีติด Permission ให้ fallback เป็น copy แล้ว delete
